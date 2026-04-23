@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Estados MX — DynamoDB Pipeline</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    :root{--bg:#0d0f14;--sur:#161a23;--sur2:#1e2330;--bor:#2a3042;--gr:#00d68f;--bl:#4d9fff;--am:#ffb347;--re:#ff5c5c;--tx:#e8eaf0;--dm:#7a8099;--mo:'JetBrains Mono',monospace;--sa:'Syne',sans-serif;}
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{background:var(--bg);color:var(--tx);font-family:var(--sa);min-height:100vh;}
+    header{display:flex;align-items:center;gap:16px;padding:16px 32px;background:var(--sur);border-bottom:1px solid var(--bor);}
+    .logo{height:48px;}
+    .hi{display:flex;flex-direction:column;gap:2px;}
+    .hn{font-size:1rem;font-weight:700;}
+    .hm{font-size:.75rem;font-family:var(--mo);color:var(--gr);}
+    .wrap{max-width:1100px;margin:36px auto;padding:0 24px;}
+    h1{font-size:1.9rem;font-weight:800;color:var(--gr);margin-bottom:6px;}
+    .sub{color:var(--dm);font-size:.82rem;font-family:var(--mo);margin-bottom:22px;}
+    .bar{display:flex;align-items:center;gap:8px;background:var(--sur);border:1px solid var(--bor);border-radius:8px;padding:10px 16px;font-family:var(--mo);font-size:.78rem;color:var(--dm);margin-bottom:28px;}
+    .dot{width:8px;height:8px;border-radius:50%;background:var(--gr);box-shadow:0 0 8px var(--gr);}
+    .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:28px;}
+    .card{background:var(--sur);border:1px solid var(--bor);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:4px;}
+    .cl{font-size:.65rem;color:var(--dm);text-transform:uppercase;letter-spacing:.12em;}
+    .cv{font-size:1.35rem;font-weight:800;color:var(--gr);font-family:var(--mo);}
+    .cs{font-size:.75rem;color:var(--dm);}
+    .sec{margin-bottom:24px;}
+    .st{font-size:.75rem;font-weight:700;color:var(--bl);text-transform:uppercase;letter-spacing:.15em;margin-bottom:9px;padding-bottom:7px;border-bottom:1px solid var(--bor);}
+    table{width:100%;border-collapse:collapse;font-size:.84rem;}
+    thead tr{background:var(--sur2);}
+    th{padding:8px 12px;text-align:left;color:var(--dm);font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;}
+    td{padding:9px 12px;border-bottom:1px solid var(--bor);}
+    tr:last-child td{border-bottom:none;}
+    tr:hover td{background:var(--sur2);}
+    .b{display:inline-block;padding:2px 9px;border-radius:20px;font-size:.68rem;font-weight:700;font-family:var(--mo);}
+    .bg{background:rgba(0,214,143,.12);color:var(--gr);}
+    .bb{background:rgba(77,159,255,.12);color:var(--bl);}
+    .ba{background:rgba(255,179,71,.12);color:var(--am);}
+    .br{background:rgba(255,92,92,.12);color:var(--re);}
+    .raw{background:var(--sur);border:1px solid var(--bor);border-radius:12px;padding:20px;font-family:var(--mo);font-size:.74rem;color:var(--dm);white-space:pre-wrap;line-height:1.7;overflow-x:auto;}
+    footer{text-align:center;padding:28px 0;color:var(--dm);font-size:.76rem;font-family:var(--mo);}
+    #load{text-align:center;padding:60px;color:var(--dm);font-family:var(--mo);}
+  </style>
+</head>
+<body>
+<header>
+  <img src="logo.png" alt="Tecmilenio" class="logo"/>
+  <div class="hi">
+    <span class="hn">Viktor Raúl Hernández Vargas</span>
+    <span class="hm">Al03003728 · Fuente: DynamoDB tabla EstadosMX · Pipeline AWS</span>
+  </div>
+</header>
+
+<div class="wrap">
+  <h1>Reporte Estados de México</h1>
+  <p class="sub" id="sub">Conectando con DynamoDB...</p>
+  <div class="bar"><span class="dot"></span><span>Datos procesados por <strong>AWS CodeBuild</strong> desde <strong>DynamoDB EstadosMX</strong> → publicados en <strong>S3</strong></span></div>
+
+  <div id="load">Cargando resultado.json...</div>
+  <div id="content" style="display:none">
+    <div class="cards" id="cards"></div>
+    <div class="sec"><div class="st">Estados calidos (≥ 28°C)</div><table id="tc"><thead><tr><th>Estado</th><th>Temperatura</th></tr></thead><tbody></tbody></table></div>
+    <div class="sec"><div class="st">Alta humedad (≥ 70%)</div><table id="th"><thead><tr><th>Estado</th><th>Humedad</th></tr></thead><tbody></tbody></table></div>
+    <div class="sec"><div class="st">Top 5 más económicos</div><table id="te"><thead><tr><th>#</th><th>Estado</th><th>Costo Total MXN</th></tr></thead><tbody></tbody></table></div>
+    <div class="sec"><div class="st">Top 5 más caros</div><table id="tca"><thead><tr><th>#</th><th>Estado</th><th>Costo Total MXN</th></tr></thead><tbody></tbody></table></div>
+    <div class="sec"><div class="st">Cercanos a CDMX (≤ 5 horas)</div><table id="tce"><thead><tr><th>Estado</th><th>Horas</th></tr></thead><tbody></tbody></table></div>
+    <div class="sec"><div class="st">Todos los estados (32 registros desde DynamoDB)</div>
+      <table id="tt"><thead><tr><th>Estado</th><th>Temp°C</th><th>Hum%</th><th>Aloj $</th><th>Trans $</th><th>Total $</th><th>Días</th><th>Horas</th></tr></thead><tbody></tbody></table>
+    </div>
+    <div class="sec"><div class="st">resultado.txt completo</div><div class="raw" id="raw"></div></div>
+  </div>
+</div>
+<footer>dynamo-estados-viktor-2026 · S3 Static Website · DynamoDB EstadosMX · Viktor Raúl Hernández Vargas</footer>
+
+<script>
+async function load(){
+  try{
+    const [jr,tr]=await Promise.all([fetch('resultado.json'),fetch('resultado.txt')]);
+    if(!jr.ok) throw new Error('resultado.json no encontrado');
+    const d=await jr.json();
+    const txt=await tr.text();
+    document.getElementById('load').style.display='none';
+    document.getElementById('content').style.display='block';
+    document.getElementById('sub').textContent=`${d.total} estados · ${d.fuente} · ${d.timestamp}`;
+    document.getElementById('cards').innerHTML=`
+      <div class="card"><div class="cl">Total estados</div><div class="cv">${d.total}</div><div class="cs">desde DynamoDB</div></div>
+      <div class="card"><div class="cl">Temp promedio</div><div class="cv">${d.avg_temp}°</div><div class="cs">Celsius</div></div>
+      <div class="card"><div class="cl">Costo promedio</div><div class="cv">$${d.avg_costo.toLocaleString()}</div><div class="cs">MXN total</div></div>
+      <div class="card"><div class="cl">Más cálido</div><div class="cv" style="font-size:.9rem">${d.estado_mas_calido}</div><div class="cs">mayor temperatura</div></div>
+      <div class="card"><div class="cl">Más económico</div><div class="cv" style="font-size:.9rem">${d.estado_mas_economico}</div><div class="cs">menor costo total</div></div>`;
+    document.querySelector('#tc tbody').innerHTML=d.calientes.map(e=>`<tr><td>${e.estado}</td><td><span class="b br">${e.temperatura}°C</span></td></tr>`).join('');
+    document.querySelector('#th tbody').innerHTML=d.humidos.map(e=>`<tr><td>${e.estado}</td><td><span class="b bb">${e.humedad}%</span></td></tr>`).join('');
+    document.querySelector('#te tbody').innerHTML=d.economicos.map((e,i)=>`<tr><td><span class="b bg">${i+1}</span></td><td>${e.estado}</td><td>$${e.costo_total.toLocaleString()}</td></tr>`).join('');
+    document.querySelector('#tca tbody').innerHTML=d.caros.map((e,i)=>`<tr><td><span class="b br">${i+1}</span></td><td>${e.estado}</td><td>$${e.costo_total.toLocaleString()}</td></tr>`).join('');
+    document.querySelector('#tce tbody').innerHTML=d.cercanos.map(e=>`<tr><td>${e.estado}</td><td><span class="b ba">${e.horas}h</span></td></tr>`).join('');
+    document.querySelector('#tt tbody').innerHTML=d.todos.map(e=>`<tr><td>${e.Estado}</td><td>${e.Temperatura}</td><td>${e.Humedad}</td><td>$${e.Costo_Alojamiento.toLocaleString()}</td><td>$${e.Costo_Transporte.toLocaleString()}</td><td>$${e.Costo_Total.toLocaleString()}</td><td>${e.Dias_Promedio}</td><td>${e.Tiempo_Traslado}</td></tr>`).join('');
+    document.getElementById('raw').textContent=txt;
+  }catch(err){
+    document.getElementById('load').textContent='Error: '+err.message;
+  }
+}
+load();
+</script>
+</body>
+</html>

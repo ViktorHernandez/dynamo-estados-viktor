@@ -1,0 +1,41 @@
+version: 0.2
+
+phases:
+  install:
+    runtime-versions:
+      python: 3.11
+    commands:
+      - pip install boto3 --break-system-packages --quiet
+
+  pre_build:
+    commands:
+      - find . -maxdepth 3 -not -path './.git/*' | sort
+      - |
+        if [ -f app/index.html ]; then
+          echo "Estructura correcta"
+        elif [ -f dynamo-estados-viktor-main/app/index.html ]; then
+          shopt -s dotglob && mv dynamo-estados-viktor-main/* . && rmdir dynamo-estados-viktor-main
+        fi
+      - test -f procesar.py   || (echo "ERROR falta procesar.py"   && exit 1)
+      - test -f app/index.html || (echo "ERROR falta app/index.html" && exit 1)
+
+  build:
+    commands:
+      - echo "Leyendo DynamoDB y generando archivos de resultados"
+      - python procesar.py
+      - test -f resultado.txt  || (echo "ERROR resultado.txt no generado"  && exit 1)
+      - test -f resultado.json || (echo "ERROR resultado.json no generado" && exit 1)
+      - test -f backup.log     || (echo "ERROR backup.log no generado"     && exit 1)
+      - echo "Validacion correcta - preparando dist/"
+      - mkdir -p dist
+      - cp app/index.html dist/
+      - cp app/logo.png   dist/
+      - cp resultado.txt  dist/
+      - cp resultado.json dist/
+      - cp backup.log     dist/
+      - ls -la dist/
+
+  post_build:
+    commands:
+      - aws s3 sync dist/ s3://$BUCKET_NAME/ --delete
+      - echo "Desplegado en http://$BUCKET_NAME.s3-website-us-east-1.amazonaws.com"

@@ -1,0 +1,9 @@
+.DS_Store
+__pycache__/
+*.pyc
+.vscode/
+dist/
+resultado.txt
+resultado.json
+backup.log
+estados_dynamo.json
